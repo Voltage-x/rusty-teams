@@ -121,7 +121,18 @@ impl<R: Remote> SyncEngine<R> {
     async fn download_image(&self, key: &str) -> Result<Option<PathBuf>> {
         let photo = match external_image_url(key) {
             Some(url) => self.remote.external_image(&url).await?,
-            None => self.remote.hosted_content(key).await?,
+            // Teams web serves the same object view from the regional media gateway; some networks
+            // cannot reach the AMS fronts at all. Keep the AMS front as the fallback.
+            None => match chatsvc::media_gateway_url(key) {
+                Some(gateway) => match self.remote.hosted_content(&gateway).await {
+                    Ok(photo) => photo,
+                    Err(gateway_error) => match self.remote.hosted_content(key).await {
+                        Ok(photo) => photo,
+                        Err(_) => return Err(gateway_error),
+                    },
+                },
+                None => self.remote.hosted_content(key).await?,
+            },
         };
         let path = self.store_image(key, photo.bytes, photo.content_type)?;
         let _ = self.events.send(CoreEvent::ImagesChanged {
