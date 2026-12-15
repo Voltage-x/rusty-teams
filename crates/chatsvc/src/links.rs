@@ -169,6 +169,27 @@ pub fn trusted_ams_image_url(url: &str) -> Option<Url> {
     trusted_https_url(url, &AMS_HOSTS).filter(|parsed| parsed.path().starts_with(OBJECTS_PATH))
 }
 
+/// The Teams media gateway copy of an AMS object: Teams web serves the same view from
+/// `<region>-prod.asyncgw.teams.microsoft.com`, and some networks cannot reach the AMS fronts.
+pub fn media_gateway_url(url: &str) -> Option<String> {
+    let mut parsed = Url::parse(url).ok()?;
+    if parsed.scheme() != "https" || !parsed.path().starts_with(OBJECTS_PATH) {
+        return None;
+    }
+    let region = parsed.host_str()?.strip_suffix("-api.asm.skype.com")?;
+    if region.is_empty()
+        || !region
+            .chars()
+            .all(|character| character.is_ascii_lowercase() || character == '-')
+    {
+        return None;
+    }
+    parsed
+        .set_host(Some(&format!("{region}-prod.asyncgw.teams.microsoft.com")))
+        .ok()?;
+    Some(parsed.to_string())
+}
+
 /// The full-resolution view of the AMS image at `url` (a plain AMS view or a Graph `hostedContents` link to one).
 /// Messages carry the compressed `imgo` view; Teams swaps to this view when the image is opened.
 /// `None` for other images, video clips and thumbnails, and views that already are full size.
@@ -452,6 +473,32 @@ mod tests {
             "https://de-prod.asyncgw.teams.microsoft.com/urlp/v1/url/content",
         ] {
             assert!(!is_inline_image_preview(url));
+        }
+    }
+
+    #[test]
+    fn ams_objects_map_to_the_regional_media_gateway() {
+        assert_eq!(
+            media_gateway_url("https://as-api.asm.skype.com/v1/objects/0-ea-d1-abc/views/imgo")
+                .as_deref(),
+            Some("https://as-prod.asyncgw.teams.microsoft.com/v1/objects/0-ea-d1-abc/views/imgo")
+        );
+        assert_eq!(
+            media_gateway_url(
+                "https://eu-api.asm.skype.com/v1/objects/0-a/views/imgpsh_fullsize_anim?v=1"
+            )
+            .as_deref(),
+            Some(
+                "https://eu-prod.asyncgw.teams.microsoft.com/v1/objects/0-a/views/imgpsh_fullsize_anim?v=1"
+            )
+        );
+        for url in [
+            "https://as-api.asm.skype.com/urlp/v1/url/content?url=x",
+            "https://evil.asm.skype.com/v1/objects/a/views/imgo",
+            "https://as-api.asm.skype.com.evil.example/v1/objects/a/views/imgo",
+            "http://as-api.asm.skype.com/v1/objects/a/views/imgo",
+        ] {
+            assert_eq!(media_gateway_url(url), None, "{url}");
         }
     }
 
