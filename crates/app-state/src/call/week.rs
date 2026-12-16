@@ -508,11 +508,13 @@ impl AppState {
             self.calendar_week.failures.clear();
             self.calendar_changed(cx);
         }
-        // Grid load needs only the signed-in session, never the calling engine.
-        let Some(engine) = self.engine.clone() else {
+        // Grid load needs the signed-in session, or the on-prem Exchange calendar on its own.
+        let engine = self.engine.clone();
+        let ews_enabled = crate::ews_calendar::enabled(&self.store);
+        if engine.is_none() && !ews_enabled {
             self.calendar_week.pending = true;
             return;
-        };
+        }
         self.calendar_week.request += 1;
         let request = self.calendar_week.request;
         self.calendar_week.loading = true;
@@ -526,7 +528,8 @@ impl AppState {
             // as long as the slowest source, not the sum. A fetch that refreshes account data
             // works on its own copy and merges only its own part back.
             let outlook = async {
-                if !accounts.outlook_selected {
+                let engine = engine.as_ref()?;
+                if ews_enabled || !accounts.outlook_selected {
                     return None;
                 }
                 let result = Calendar::new(engine.remote().session())
@@ -536,6 +539,17 @@ impl AppState {
                     result
                         .map(|events| (events, Vec::new()))
                         .map_err(|error| error.to_string()),
+                )
+            };
+            let ews = async {
+                if !ews_enabled {
+                    return None;
+                }
+                let account = crate::ews_calendar::account(&store)?;
+                Some(
+                    crate::ews_calendar::fetch_events(store.clone(), account, from, to)
+                        .await
+                        .map(|events| (events, Vec::new())),
                 )
             };
             let google = async {
@@ -588,6 +602,7 @@ impl AppState {
             // The mailbox's other calendars and the group calendars, read through Graph.
             // Refusals for lack of permission stay out of the failures.
             let other_outlook = async {
+                let engine = engine.as_ref()?;
                 let calendar = Calendar::new(engine.remote().session());
                 let (events, failure) = crate::outlook_calendar_sync::fetch_other_outlook_events(
                     &calendar, &store, from, to,
@@ -595,8 +610,8 @@ impl AppState {
                 .await;
                 Some(Ok((events, failure.into_iter().collect())))
             };
-            let (outlook, google, caldav, ics, other_outlook) =
-                tokio::join!(outlook, google, caldav, ics, other_outlook);
+            let (outlook, ews, google, caldav, ics, other_outlook) =
+                tokio::join!(outlook, ews, google, caldav, ics, other_outlook);
             // The two store merges above hold the keyring turn, so they never interleave.
             // Results go in a fixed source order, whichever finished first.
             let mut combined = Vec::new();
@@ -605,6 +620,13 @@ impl AppState {
             let outlook_count = take_source(
                 outlook,
                 CalendarSource::Outlook,
+                no_sign_in,
+                &mut combined,
+                &mut failures,
+            );
+            let ews_count = take_source(
+                ews,
+                CalendarSource::Ews,
                 no_sign_in,
                 &mut combined,
                 &mut failures,
@@ -646,6 +668,7 @@ impl AppState {
                 from,
                 to,
                 outlook_count,
+                ews_count,
                 google_count,
                 caldav_count,
                 started.elapsed().as_millis(),
@@ -655,11 +678,16 @@ impl AppState {
             (chatsvc::merge_calendar_events(combined, home), failures)
         });
         cx.spawn(async move |this, cx| {
+            let fallback_source = if ews_enabled {
+                CalendarSource::Ews
+            } else {
+                CalendarSource::Outlook
+            };
             let loaded = receiver.await.unwrap_or_else(|_| {
                 (
                     Vec::new(),
                     vec![CalendarLoadFailure {
-                        source: CalendarSource::Outlook,
+                        source: fallback_source,
                         message: app_base::ui_locale::tr("calls.notice.calendar_load_failed"),
                         sign_in: false,
                     }],
@@ -835,6 +863,7 @@ pub(crate) fn load_summary(
     from: chrono::DateTime<chrono::Utc>,
     to: chrono::DateTime<chrono::Utc>,
     outlook: Option<usize>,
+    ews: Option<usize>,
     google: Option<usize>,
     caldav: Option<usize>,
     elapsed_ms: u128,
@@ -842,10 +871,11 @@ pub(crate) fn load_summary(
 ) -> String {
     let count = |value: Option<usize>| value.map_or_else(|| "-".to_owned(), |n| n.to_string());
     let mut line = format!(
-        "calendar grid: {}..{} outlook={} google={} caldav={} in {elapsed_ms} ms",
+        "calendar grid: {}..{} outlook={} ews={} google={} caldav={} in {elapsed_ms} ms",
         from.format("%Y-%m-%dT%H:%MZ"),
         to.format("%Y-%m-%dT%H:%MZ"),
         count(outlook),
+        count(ews),
         count(google),
         count(caldav),
     );
@@ -1740,8 +1770,8 @@ mod tests {
             sign_in: false,
         }];
         assert_eq!(
-            load_summary(from, to, Some(3), None, None, 412, &failures),
-            "calendar grid: 2026-11-15T23:00Z..2026-11-20T23:00Z outlook=3 google=- caldav=- in 412 ms; \
+            load_summary(from, to, Some(3), None, None, None, 412, &failures),
+            "calendar grid: 2026-11-15T23:00Z..2026-11-20T23:00Z outlook=3 ews=- google=- caldav=- in 412 ms; \
              Google failed: client_secret is missing"
         );
     }

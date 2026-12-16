@@ -1132,6 +1132,7 @@ impl EventPeek {
 
     fn can_rsvp(&self) -> bool {
         !self.event.source.is_read_only()
+            && !self.event.sources.iter().any(|s| s.is_read_only())
             && self.event.response != ResponseType::Organizer
             && self.event.organizer_name.is_some()
     }
@@ -1157,6 +1158,11 @@ impl EventPeek {
 
     /// The overflow menu with Forward (occurrence and series, as Teams) and Delete.
     fn more_button(&self, cx: &mut Context<Self>) -> AnyElement {
+        if self.event.source == CalendarSource::Ews
+            || self.event.sources.contains(&CalendarSource::Ews)
+        {
+            return div().into_any_element();
+        }
         let peek = cx.entity();
         let delete_state = self.state.clone();
         let delete_key = self.event.object_id.clone();

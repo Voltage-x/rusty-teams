@@ -7,6 +7,7 @@ mod calls;
 mod chats;
 mod devices;
 mod dialog;
+mod ews_form;
 mod general;
 mod google_client_form;
 mod help;

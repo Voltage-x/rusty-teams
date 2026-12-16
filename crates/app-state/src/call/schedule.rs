@@ -214,26 +214,34 @@ impl AppState {
             let _ = sender.send(Err(app_base::ui_locale::tr("calls.notice.not_connected")));
             return receiver;
         };
-        let accounts = store::load_calendar_accounts(&self.store);
         let (teams_account, store) = (self.account.clone(), self.store.clone());
+        let ews = crate::ews_calendar::enabled(&self.store);
         let created = runtime::spawn(async move {
-            super::meeting_create::create_across_targets(
-                launcher,
-                draft,
-                accounts,
-                teams_account,
-                store,
-            )
-            .await
+            if ews {
+                crate::ews_calendar::create_meeting(launcher, draft, store)
+                    .await
+                    .map(|_| None)
+            } else {
+                let accounts = store::load_calendar_accounts(&store);
+                super::meeting_create::create_across_targets(
+                    launcher,
+                    draft,
+                    accounts,
+                    teams_account,
+                    store,
+                )
+                .await
+                .map(|created| created.warning)
+            }
         });
         cx.spawn(async move |this, cx| {
             let outcome = created
                 .await
                 .unwrap_or_else(|_| Err(app_base::ui_locale::tr("calls.meeting.err_cancelled")));
-            if let Ok(created) = &outcome {
+            if let Ok(warning) = &outcome {
                 this.update(cx, |state, cx| {
                     state.refresh_calendar(cx);
-                    if let Some(warning) = &created.warning {
+                    if let Some(warning) = warning {
                         state.raise_notice(warning.clone(), None, cx);
                     }
                 })
@@ -351,6 +359,9 @@ impl AppState {
             let event_id = event_id.clone();
             async move {
                 match source {
+                    chatsvc::CalendarSource::Ews => {
+                        Err(app_base::ui_locale::tr("settings.calendar.ews_read_only"))
+                    }
                     chatsvc::CalendarSource::Outlook => {
                         launcher
                             .delete_calendar_event(&event_id, ical_uid.as_deref())
@@ -462,6 +473,29 @@ impl AppState {
         else {
             return;
         };
+        if event.source == chatsvc::CalendarSource::Ews {
+            let store = self.store.clone();
+            let id = event.object_id.clone();
+            let fetched =
+                runtime::spawn(async move { crate::ews_calendar::event_details(store, id).await });
+            let event_id = event.object_id.clone();
+            cx.spawn(async move |this, cx| match fetched.await {
+                Ok(Ok(details)) => {
+                    this.update(cx, |state, cx| {
+                        state.apply_ews_event_details(&event_id, &details, cx)
+                    })
+                    .ok();
+                }
+                Ok(Err(error)) => crate::diagnostics::record(format!(
+                    "calendar peek: ews details failed for {event_id}: {error}"
+                )),
+                Err(_) => crate::diagnostics::record(format!(
+                    "calendar peek: ews details task join failed for {event_id}"
+                )),
+            })
+            .detach();
+            return;
+        }
         if event.source != chatsvc::CalendarSource::Outlook {
             return;
         }
@@ -642,6 +676,9 @@ impl AppState {
             let event_id = event_id.clone();
             async move {
                 match source {
+                    chatsvc::CalendarSource::Ews => {
+                        Err(app_base::ui_locale::tr("settings.calendar.ews_read_only"))
+                    }
                     chatsvc::CalendarSource::Outlook => {
                         launcher
                             .respond_to_event(

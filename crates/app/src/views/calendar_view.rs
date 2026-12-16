@@ -1264,6 +1264,7 @@ pub(super) fn event_menu(
         );
     }
     if event.source.is_read_only()
+        || event.sources.iter().any(|source| source.is_read_only())
         || event.response == ResponseType::Organizer
         || event.organizer_name.is_none()
     {

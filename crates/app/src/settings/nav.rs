@@ -37,7 +37,8 @@ const CALENDAR_VIEW_TERMS: [&str; 6] = [
     "settings.calendar.open_expanded",
 ];
 
-const CALENDAR_ACCOUNTS_TERMS: [&str; 12] = [
+const CALENDAR_ACCOUNTS_TERMS: [&str; 13] = [
+    "settings.calendar.ews_title",
     "settings.calendar.google_title",
     "settings.calendar.google_client_id",
     "settings.calendar.google_client_secret",

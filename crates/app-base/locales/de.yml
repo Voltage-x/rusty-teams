@@ -139,6 +139,7 @@ settings:
     teams_and_channels: "TEAMS UND KANÄLE"
   calendar:
     section_google: GOOGLE
+    section_ews: EXCHANGE (ON-PREM)
     section_caldav: CALDAV
     section_ics: ICS-ABOS
     section_home: HAUPTKALENDER
@@ -183,6 +184,29 @@ settings:
     ics_hint: Nur lesen. Für Feiertage oder geteilte Kalenderlinks (auch Proton-Share-Links).
     ics_connected: ICS-Abo hinzugefügt
     ics_connect_failed: ICS-Abo fehlgeschlagen
+    ews_title: Exchange-Kalender (On-Prem)
+    ews_hint: "Liest den Kalender über EWS mit dem Passwort dieses Kontos. Solange er aktiv ist, ersetzt er den Microsoft-Postfachkalender."
+    ews_url: EWS-URL
+    ews_username: "Benutzername (UPN oder DOMAIN\\user)"
+    ews_password: Passwort
+    ews_test: Verbindung testen
+    ews_connect: Verbinden
+    ews_change: Ändern
+    ews_test_ok: "Exchange-Kalender erreichbar (%{count} Termine in den nächsten 7 Tagen)."
+    ews_test_failed: Verbindung zum Exchange-Kalender fehlgeschlagen.
+    ews_failed: Exchange-Kalender wurde nicht verbunden.
+    ews_connected: Exchange-Kalender verbunden.
+    ews_fields_required: EWS-URL, Benutzername und Passwort eingeben.
+    ews_no_password: Kein gespeichertes Passwort für diesen Exchange-Kalender.
+    ews_read_only: Exchange-Kalendereinträge können noch nicht bearbeitet werden.
+    ews_unauthorized: Benutzername oder Passwort für Exchange wurde abgelehnt.
+    ews_tls_failed: Das Zertifikat des Exchange-Servers konnte nicht geprüft werden.
+    ews_network_failed: Der Exchange-Server konnte nicht erreicht werden.
+    ews_https: Die EWS-URL muss mit https:// beginnen.
+    ews_url_invalid: Die EWS-URL ist ungültig.
+    ews_http: Der Exchange-Server antwortete mit HTTP %{code}.
+    ews_enabled: Exchange-Kalender anzeigen
+    ews_enabled_detail: Ersetzt den Microsoft-Postfachkalender, solange er aktiv ist
     connect_button: Google verbinden
     connect_hint: "Öffnet einen Browser zur Anmeldung. Meldet Google, die App sei nicht verifiziert, wählen Sie Advanced und dann Weiter."
     finish_in_browser: Schliessen Sie die Anmeldung im Browser ab.
@@ -779,6 +803,7 @@ calls:
     err_no_email: "Für %{name} wurde keine E-Mail-Adresse gefunden."
     err_ics_delete: "Schreibgeschützte ICS-Abonnements erlauben kein Löschen von Terminen"
     err_ics_rsvp: "Schreibgeschützte ICS-Abonnements erlauben keine Antworten auf Einladungen"
+    err_ews_repeat: "Wiederkehrende Besprechungen sind für den Exchange-Kalender noch nicht verfügbar."
     err_other_outlook_delete: "Schreibgeschützte Outlook-Kalender können keine Termine löschen"
     err_other_outlook_rsvp: "Schreibgeschützte Outlook-Kalender können keine Antwort senden"
     err_cancelled: "Die Anfrage wurde abgebrochen."

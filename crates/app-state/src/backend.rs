@@ -1396,18 +1396,19 @@ async fn calendar_loop(account: Account, session: Session, store: Arc<Store>, ev
         last_fetch = Some(tokio::time::Instant::now());
         let (start, end) = fetch_window(Utc::now(), Local::now().offset().fix());
         let calendar_store = store.clone();
-        let accounts = match tokio::task::spawn_blocking(move || {
+        let (accounts, ews_account) = match tokio::task::spawn_blocking(move || {
             let accounts = store::load_calendar_accounts(&calendar_store);
             if let Err(error) = store::finish_google_token_cleanup(&calendar_store) {
                 crate::diagnostics::record(format!(
                     "calls: Google credential cleanup deferred: {error}"
                 ));
             }
-            accounts
+            let ews = store::load_ews_account(&calendar_store).filter(|account| account.enabled);
+            (accounts, ews)
         })
         .await
         {
-            Ok(accounts) => accounts,
+            Ok(found) => found,
             Err(error) => {
                 crate::diagnostics::record(format!("calls: calendar accounts not loaded: {error}"));
                 continue;
@@ -1416,7 +1417,9 @@ async fn calendar_loop(account: Account, session: Session, store: Arc<Store>, ev
         let mut fetched_accounts = accounts.clone();
         let mut combined = Vec::new();
         let mut outlook_failed = false;
-        if accounts.outlook_selected {
+        let mut ews_failed = false;
+        // The on-prem Exchange calendar replaces the Graph mailbox source while it is on.
+        if accounts.outlook_selected && ews_account.is_none() {
             match calendar.calendar_view(start, end).await {
                 Ok(fetched) => combined.extend(fetched),
                 Err(error) => {
@@ -1424,6 +1427,18 @@ async fn calendar_loop(account: Account, session: Session, store: Arc<Store>, ev
                     crate::diagnostics::record(format!(
                         "calls: outlook calendar not loaded: {}",
                         shorten(&error.to_string())
+                    ));
+                }
+            }
+        }
+        if let Some(ews_account) = ews_account {
+            match crate::ews_calendar::fetch_events(store.clone(), ews_account, start, end).await {
+                Ok(fetched) => combined.extend(fetched),
+                Err(error) => {
+                    ews_failed = true;
+                    crate::diagnostics::record(format!(
+                        "calls: ews calendar not loaded: {}",
+                        shorten(&error)
                     ));
                 }
             }
@@ -1453,7 +1468,7 @@ async fn calendar_loop(account: Account, session: Session, store: Arc<Store>, ev
                 shorten(&error)
             )),
         }
-        if combined.is_empty() && outlook_failed && !accounts.has_google() {
+        if combined.is_empty() && (outlook_failed || ews_failed) && !accounts.has_google() {
             continue;
         }
         let home = {

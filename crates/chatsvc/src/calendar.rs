@@ -57,6 +57,8 @@ pub enum CalendarSource {
     Outlook,
     Google,
     CalDav,
+    /// On-prem Exchange calendar read over EWS.
+    Ews,
     /// Read-only ICS subscription (holidays, shared links).
     Ics,
     /// Read-only: another calendar of the mailbox (holidays, shared) or a Microsoft 365 group
@@ -70,6 +72,7 @@ impl CalendarSource {
             CalendarSource::Outlook => "Outlook",
             CalendarSource::Google => "Google",
             CalendarSource::CalDav => "CalDAV",
+            CalendarSource::Ews => "Exchange",
             CalendarSource::Ics => "ICS",
             CalendarSource::OutlookOther => "Outlook calendars",
         }
@@ -77,7 +80,10 @@ impl CalendarSource {
 
     /// Events the app can show but not answer, change or delete.
     pub fn is_read_only(self) -> bool {
-        matches!(self, CalendarSource::Ics | CalendarSource::OutlookOther)
+        matches!(
+            self,
+            CalendarSource::Ews | CalendarSource::Ics | CalendarSource::OutlookOther
+        )
     }
 
     pub fn is_outlook(self) -> bool {

@@ -400,6 +400,7 @@ dependencies = [
  "chatsvc",
  "chrono",
  "encoding_rs",
+ "ews",
  "futures-util",
  "gpui-kit",
  "graph",
@@ -2766,6 +2767,19 @@ checksum = "8be9f3dfaaffdae2972880079a491a1a8bb7cbed0b8dd7a347f668b4150a3b93"
 dependencies = [
  "event-listener",
  "pin-project-lite",
+]
+
+[[package]]
+name = "ews"
+version = "0.11.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "quick-xml 0.37.5",
+ "reqwest 0.13.5",
+ "rustls",
+ "thiserror 2.0.21",
+ "tokio",
 ]
 
 [[package]]
