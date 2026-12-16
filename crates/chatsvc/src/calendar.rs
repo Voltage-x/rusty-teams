@@ -50,6 +50,8 @@ pub enum CalendarSource {
     Outlook,
     Google,
     CalDav,
+    /// On-prem Exchange calendar read over EWS.
+    Ews,
     /// Read-only ICS subscription (holidays, shared links).
     Ics,
 }
@@ -60,6 +62,7 @@ impl CalendarSource {
             CalendarSource::Outlook => "Outlook",
             CalendarSource::Google => "Google",
             CalendarSource::CalDav => "CalDAV",
+            CalendarSource::Ews => "Exchange",
             CalendarSource::Ics => "ICS",
         }
     }

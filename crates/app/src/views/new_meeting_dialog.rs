@@ -39,6 +39,7 @@ struct MeetingForm {
     details: Entity<TextareaState>,
     repeat: Repeat,
     show_as: ShowAs,
+    ews: bool,
     error: Option<String>,
     sending: bool,
 }
@@ -51,6 +52,10 @@ impl MeetingForm {
         cx: &mut Context<Self>,
     ) -> Self {
         let (start_moment, end_moment) = when.unwrap_or_else(|| default_window(Utc::now(), &Local));
+        let ews = state
+            .read(cx)
+            .ews_calendar()
+            .is_some_and(|account| account.enabled);
         let title = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr("calls.meeting.title_placeholder"))
         });
@@ -86,6 +91,7 @@ impl MeetingForm {
             details,
             repeat: Repeat::Never,
             show_as: ShowAs::Busy,
+            ews,
             error: None,
             sending: false,
         }
@@ -194,6 +200,7 @@ impl Render for MeetingForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let repeat_form = cx.entity();
         let show_as_form = repeat_form.clone();
+        let ews = self.ews;
         let current_repeat = self.repeat;
         let repeat_button = Button::new("meeting-repeat")
             .outline()
@@ -271,7 +278,9 @@ impl Render for MeetingForm {
                 h_flex()
                     .debug_selector(|| "new-meeting/options".into())
                     .gap(px(8.))
-                    .child(labeled(&tr("calls.meeting.repeat"), repeat_button))
+                    .when(!ews, |row| {
+                        row.child(labeled(&tr("calls.meeting.repeat"), repeat_button))
+                    })
                     .child(labeled(&tr("calls.meeting.show_as"), show_as_button)),
             )
             .child(labeled(

@@ -973,7 +973,10 @@ impl EventPeek {
     }
 
     fn can_rsvp(&self) -> bool {
-        self.event.response != ResponseType::Organizer && self.event.organizer_name.is_some()
+        !self.event.sources.contains(&CalendarSource::Ews)
+            && self.event.source != CalendarSource::Ews
+            && self.event.response != ResponseType::Organizer
+            && self.event.organizer_name.is_some()
     }
 
     /// Outlook-only: Graph RSVP supports sendResponse + comment. Google does not.
@@ -997,6 +1000,11 @@ impl EventPeek {
 
     /// The overflow menu with Delete.
     fn more_button(&self, cx: &mut Context<Self>) -> AnyElement {
+        if self.event.source == CalendarSource::Ews
+            || self.event.sources.contains(&CalendarSource::Ews)
+        {
+            return div().into_any_element();
+        }
         let peek = cx.entity();
         let delete_state = self.state.clone();
         let delete_key = self.event.object_id.clone();

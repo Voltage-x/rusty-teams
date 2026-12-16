@@ -8,6 +8,7 @@ use gpui_kit::*;
 
 use super::caldav_form::{CalDavForm, IcsForm};
 use super::devices::DevicesView;
+use super::ews_form::EwsForm;
 use super::google_client_form::GoogleClientForm;
 use super::help::HelpView;
 use super::mcp::McpView;
@@ -74,6 +75,7 @@ pub struct SettingsDialog {
     google_client: Option<Entity<GoogleClientForm>>,
     caldav: Option<Entity<CalDavForm>>,
     ics: Option<Entity<IcsForm>>,
+    ews: Option<Entity<EwsForm>>,
     body_scroll: ScrollHandle,
     focus_handle: FocusHandle,
     search: Entity<InputState>,
@@ -118,6 +120,7 @@ impl SettingsDialog {
             google_client: None,
             caldav: None,
             ics: None,
+            ews: None,
             body_scroll: ScrollHandle::new(),
             focus_handle,
             search,
@@ -174,6 +177,10 @@ impl SettingsDialog {
             if self.ics.is_none() {
                 let app = self.app.clone();
                 self.ics = Some(cx.new(|cx| IcsForm::new(app, window, cx)));
+            }
+            if self.ews.is_none() {
+                let app = self.app.clone();
+                self.ews = Some(cx.new(|cx| EwsForm::new(app, window, cx)));
             }
         }
         cx.notify();
@@ -233,6 +240,7 @@ impl SettingsDialog {
                 self.google_client.as_ref(),
                 self.caldav.as_ref(),
                 self.ics.as_ref(),
+                self.ews.as_ref(),
                 cx,
             )
             .into_any_element(),
