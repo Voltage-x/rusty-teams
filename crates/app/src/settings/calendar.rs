@@ -53,13 +53,18 @@ pub fn render_accounts(
     google_client: Option<&Entity<super::google_client_form::GoogleClientForm>>,
     caldav: Option<&Entity<super::caldav_form::CalDavForm>>,
     ics: Option<&Entity<super::caldav_form::IcsForm>>,
+    ews: Option<&Entity<super::ews_form::EwsForm>>,
     cx: &App,
 ) -> Div {
     let accounts = app.read(cx).calendar_accounts();
     let pending = app.read(cx).google_connect_pending().is_some();
     let mut body = v_flex()
         .w_full()
-        .child(caption(tr("settings.calendar.section_google")));
+        .child(caption(tr("settings.calendar.section_ews")));
+    if let Some(form) = ews {
+        body = body.child(form.clone());
+    }
+    body = body.child(caption(tr("settings.calendar.section_google")));
     if let Some(form) = google_client {
         body = body.child(form.clone());
     }

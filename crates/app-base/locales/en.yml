@@ -135,6 +135,30 @@ settings:
     server: "SERVER"
     teams_and_channels: "TEAMS AND CHANNELS"
   calendar:
+    section_ews: EXCHANGE (ON-PREM)
+    ews_title: Exchange calendar (on-prem)
+    ews_hint: "Reads the calendar over EWS with this account's password. While it is on, it replaces the Microsoft mailbox calendar."
+    ews_url: EWS URL
+    ews_username: 'Username (UPN or DOMAIN\user)'
+    ews_password: Password
+    ews_test: Test connection
+    ews_connect: Connect
+    ews_change: Change
+    ews_test_ok: "Exchange calendar reachable (%{count} events in the next 7 days)."
+    ews_test_failed: Exchange calendar connection failed.
+    ews_failed: Exchange calendar was not connected.
+    ews_connected: Exchange calendar connected.
+    ews_fields_required: Enter the EWS URL, username and password.
+    ews_no_password: No saved password for this Exchange calendar.
+    ews_read_only: Editing Exchange calendar items is not available yet.
+    ews_unauthorized: The Exchange username or password was rejected.
+    ews_tls_failed: The Exchange server's certificate could not be verified.
+    ews_network_failed: The Exchange server could not be reached.
+    ews_https: The EWS URL must start with https://.
+    ews_url_invalid: The EWS URL is not valid.
+    ews_http: The Exchange server answered HTTP %{code}.
+    ews_enabled: Show Exchange calendar
+    ews_enabled_detail: Replaces the Microsoft mailbox calendar while on
     section_google: GOOGLE
     section_caldav: CALDAV
     section_ics: ICS SUBSCRIPTIONS
@@ -737,6 +761,7 @@ calls:
     err_end: "That end time does not exist."
     err_order: "The end must be after the start."
     err_no_email: "No email address found for %{name}."
+    err_ews_repeat: "Repeating meetings are not available for the Exchange calendar yet."
     err_ics_delete: "Read-only ICS subscriptions cannot delete events"
     err_ics_rsvp: "Read-only ICS subscriptions cannot RSVP"
     err_cancelled: "The request was cancelled."

@@ -7,6 +7,7 @@ mod calendar_cache;
 mod chats;
 mod drafts;
 mod error;
+mod ews_calendar;
 mod external_people;
 mod folders;
 mod image_files;
@@ -37,6 +38,10 @@ pub use calendar_accounts::{
 };
 pub use calendar_cache::CachedCalendarEvent;
 pub use error::{Error, Result};
+pub use ews_calendar::{
+    EWS_CALENDAR_KEY, EwsAccount, delete_ews_password, forget_ews_account, load_ews_account,
+    load_ews_password, save_ews_account, save_ews_password,
+};
 pub use image_files::ImageFileCache;
 pub use keyring_lock::{keyring_lock, try_keyring_lock};
 pub use migrations::latest_version;

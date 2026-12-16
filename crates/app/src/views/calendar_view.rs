@@ -1230,7 +1230,11 @@ pub(super) fn event_menu(
                 }),
         );
     }
-    if event.response == ResponseType::Organizer || event.organizer_name.is_none() {
+    if event.source == chatsvc::CalendarSource::Ews
+        || event.sources.contains(&chatsvc::CalendarSource::Ews)
+        || event.response == ResponseType::Organizer
+        || event.organizer_name.is_none()
+    {
         return menu;
     }
     rsvp_menu(
