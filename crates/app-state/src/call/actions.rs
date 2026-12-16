@@ -36,6 +36,7 @@ const TIMER_REFRESH: Duration = Duration::from_millis(500);
 const SHARE_SOURCES_EVERY_TICKS: u32 = 10;
 const DEMO_CONSULT_TARGET: (&str, &str) = ("8:orgid:demo-guest-1", "Jonas Ortega");
 const MEETING_KIND: &str = "meeting";
+const GROUP_KIND: &str = "group";
 const DEMO_LOBBY_MEETING: &str = "demo-chat-meeting-retro";
 const DEMO_CROWD: usize = 11;
 const DEMO_SMALL_MEETING: usize = 4;
@@ -1658,10 +1659,11 @@ impl AppState {
     }
 
     pub fn watches_live_meeting(&self, conversation_id: &str) -> bool {
-        let meeting_chat =
-            self.sidebar.chats.iter().any(|chat| {
-                chat.id == conversation_id && chat.kind.eq_ignore_ascii_case(MEETING_KIND)
-            });
+        let meeting_chat = self.sidebar.chats.iter().any(|chat| {
+            chat.id == conversation_id
+                && (chat.kind.eq_ignore_ascii_case(MEETING_KIND)
+                    || chat.kind.eq_ignore_ascii_case(GROUP_KIND))
+        });
         meeting_chat
             || matches!(
                 selection_for(&self.sidebar, conversation_id),
@@ -1721,7 +1723,17 @@ impl AppState {
     }
 
     pub fn on_thread_changed(&mut self, conversation_id: &str, cx: &mut Context<Self>) {
-        self.refresh_live_meeting(conversation_id, cx);
+        let selected = self
+            .selection
+            .as_ref()
+            .is_some_and(|selection| selection.conversation_id() == conversation_id);
+        let group =
+            self.sidebar.chats.iter().any(|chat| {
+                chat.id == conversation_id && chat.kind.eq_ignore_ascii_case(GROUP_KIND)
+            });
+        if selected || !group {
+            self.refresh_live_meeting(conversation_id, cx);
+        }
     }
 }
 
@@ -3489,11 +3501,17 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn only_meeting_chats_and_channels_watch_for_a_running_meeting(cx: &mut TestAppContext) {
+    fn meeting_and_group_chats_and_channels_watch_for_a_running_meeting(cx: &mut TestAppContext) {
         let app = app_with_chats(cx);
         cx.update(|cx| {
             app.update(cx, |state, _| {
+                state.sidebar.chats.push(ChatRecord {
+                    id: "19:group@thread.v2".into(),
+                    kind: "group".into(),
+                    ..Default::default()
+                });
                 assert!(state.watches_live_meeting("19:meeting@thread.v2"));
+                assert!(state.watches_live_meeting("19:group@thread.v2"));
                 assert!(!state.watches_live_meeting("19:dm@unq.gbl.spaces"));
                 assert!(!state.watches_live_meeting("19:unknown"));
             })

@@ -258,7 +258,9 @@ impl BrowserHost {
                 Err(error) => {
                     log::warn!("browser login window failed: {error}");
                     host.set_login_launch(LoginLaunch::Idle);
-                    host.publish_sign_in(BrowserSignInState::Failed(describe_browser_error(&error)));
+                    host.publish_sign_in(BrowserSignInState::Failed(describe_browser_error(
+                        &error,
+                    )));
                 }
             }
         });
@@ -321,7 +323,9 @@ impl BrowserHost {
                     host.set_guest_sign_in_tenant(None);
                     host.set_guest_sign_in_since(None);
                     host.set_login_launch(LoginLaunch::Idle);
-                    host.publish_sign_in(BrowserSignInState::Failed(describe_browser_error(&error)));
+                    host.publish_sign_in(BrowserSignInState::Failed(describe_browser_error(
+                        &error,
+                    )));
                 }
             }
         });
@@ -437,7 +441,9 @@ impl BrowserHost {
                 };
                 if let Err(error) = hidden {
                     log::error!("Failed to switch Chrome to headless: {error}");
-                    self.publish_sign_in(BrowserSignInState::Failed(describe_browser_error(&error)));
+                    self.publish_sign_in(BrowserSignInState::Failed(describe_browser_error(
+                        &error,
+                    )));
                 } else {
                     if let Some(realm) = guest {
                         self.set_guest_session_tenant(Some(realm));

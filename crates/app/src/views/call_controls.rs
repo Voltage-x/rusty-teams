@@ -74,7 +74,7 @@ pub fn header_call_controls(
     let callable = chat.is_some_and(|chat| {
         is_echo_chat(chat) || plan_for_chat(chat, state.directory.me.as_ref()).is_some()
     });
-    if let Some(chat) = chat.filter(|_| callable) {
+    if let Some(chat) = chat.filter(|_| callable && !running) {
         let meet_now = chat.kind == GROUP_KIND && !is_echo_chat(chat);
         controls.push(call_split_button(app, &chat.id, meet_now, compact));
     }

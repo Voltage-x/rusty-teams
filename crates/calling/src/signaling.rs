@@ -1068,12 +1068,12 @@ fn roster_request(callbacks: &CallbackLinks) -> Value {
     json!({"type": "Delta", "rosterUpdate": callbacks.conversation("rosterUpdate")})
 }
 
-fn conversation_properties() -> Value {
+fn conversation_properties(meet_now: bool) -> Value {
     json!({
         "allowConversationWithoutHost": true,
         "enableGroupCallEventMessages": true,
         "enableGroupCallUpgradeMessage": false,
-        "enableGroupCallMeetupGeneration": false,
+        "enableGroupCallMeetupGeneration": meet_now,
     })
 }
 
@@ -1162,12 +1162,13 @@ pub fn epconv_body(invitation: &Invitation<'_>) -> Value {
         InviteTarget::People { callees, .. } => callees.iter().map(callee_wire).collect(),
         InviteTarget::Echo | InviteTarget::Meeting(_) => Vec::new(),
     };
+    let meet_now = matches!(target, InviteTarget::People { .. }) && !target.is_one_to_one();
     let mut request = json!({
         "conversationType": null,
         "subject": null,
         "suppressDialout": to.is_empty(),
         "roster": roster_request(callbacks),
-        "properties": conversation_properties(),
+        "properties": conversation_properties(meet_now),
         "links": link_map(&CONVERSATION_LINK_NAMES, |name| callbacks.conversation(name)),
     });
     if matches!(target, InviteTarget::Echo) {
@@ -1211,7 +1212,7 @@ pub fn epconv_body(invitation: &Invitation<'_>) -> Value {
 pub(crate) fn subscribe_request(callbacks: &CallbackLinks) -> Value {
     json!({
         "roster": roster_request(callbacks),
-        "properties": conversation_properties(),
+        "properties": conversation_properties(false),
         "links": link_map(&SUBSCRIBE_LINK_NAMES, |name| callbacks.conversation(name)),
     })
 }
@@ -1830,6 +1831,10 @@ mod tests {
         assert!(media.get("mediaDescriptions").is_none());
         assert!(body["conversationRequest"].get("scenario").is_none());
         assert_eq!(body["meetingInfo"], Value::Null);
+        assert_eq!(
+            body["conversationRequest"]["properties"]["enableGroupCallMeetupGeneration"],
+            json!(false)
+        );
         assert_eq!(body["callInvitation"]["callModalities"], json!(["Audio"]));
     }
 
@@ -1852,6 +1857,10 @@ mod tests {
             direct: false,
         });
         assert_eq!(body["groupChat"]["threadId"], "19:a_b@unq.gbl.spaces");
+        assert_eq!(
+            body["conversationRequest"]["properties"]["enableGroupCallMeetupGeneration"],
+            json!(false)
+        );
         assert!(body["callInvitation"]["mediaContent"]["mediaDescriptions"].is_object());
     }
 
@@ -1871,6 +1880,10 @@ mod tests {
         assert_eq!(to[2]["id"], "8:orgid:d");
         assert_eq!(body["groupChat"]["threadId"], "19:group@thread.v2");
         assert_eq!(body["groupChat"]["messageId"], Value::Null);
+        assert_eq!(
+            body["conversationRequest"]["properties"]["enableGroupCallMeetupGeneration"],
+            json!(true)
+        );
         let media = &body["callInvitation"]["mediaContent"];
         assert!(media.get("requiredFeatures").is_none());
         assert!(media["mediaDescriptions"].is_object());
@@ -1897,6 +1910,10 @@ mod tests {
         assert_eq!(body["meetingData"]["meetingCode"], "123");
         assert_eq!(body["participants"]["to"], json!([]));
         assert!(body["conversationRequest"].get("scenario").is_none());
+        assert_eq!(
+            body["conversationRequest"]["properties"]["enableGroupCallMeetupGeneration"],
+            json!(false)
+        );
         assert!(
             body["endpointState"]["endpointProperties"]
                 .get("preheatProperties")
@@ -1925,6 +1942,10 @@ mod tests {
         );
         assert_eq!(body["groupChat"]["messageId"], "0");
         assert_eq!(body["meetingInfo"]["organizerId"], "organizer");
+        assert_eq!(
+            body["conversationRequest"]["properties"]["enableGroupCallMeetupGeneration"],
+            json!(false)
+        );
     }
 
     #[test]
