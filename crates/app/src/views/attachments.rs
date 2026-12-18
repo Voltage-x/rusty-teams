@@ -448,7 +448,8 @@ fn file_view(
                 .as_ref()
                 .is_some_and(|preview| preview(index, window, cx))
             {
-                app_base::open_link::open_url(cx, &url)
+                let target = app_base::open_link::file_view_url(&url);
+                app_base::open_link::open_url(cx, &target)
             }
         })
         .into_any_element()

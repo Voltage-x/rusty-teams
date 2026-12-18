@@ -2,6 +2,7 @@ use gpui_kit::App;
 use url::Url;
 
 const WEB_SCHEMES: [&str; 2] = ["https", "http"];
+const SHAREPOINT_HOST: &str = ".sharepoint.com";
 const PLAIN_SCHEMES: [&str; 5] = ["mailto", "tel", "sip", "callto", "msteams"];
 const OFFICE_SCHEMES: [&str; 8] = [
     "ms-word",
@@ -53,6 +54,26 @@ fn web_document(document: &str) -> Option<Url> {
 
 pub fn is_openable_url(raw: &str) -> bool {
     openable_url(raw).is_some()
+}
+
+/// Teams opens a SharePoint file in the browser viewer by adding `web=1`; without it the
+/// browser downloads the item. Other links are returned unchanged.
+pub fn file_view_url(raw: &str) -> String {
+    let Ok(mut url) = Url::parse(raw.trim()) else {
+        return raw.to_owned();
+    };
+    if url.scheme() != "https"
+        || !url
+            .host_str()
+            .is_some_and(|host| host.ends_with(SHAREPOINT_HOST))
+        || url
+            .query_pairs()
+            .any(|(key, _)| key.eq_ignore_ascii_case("web"))
+    {
+        return raw.to_owned();
+    }
+    url.query_pairs_mut().append_pair("web", "1");
+    url.into()
 }
 
 pub fn open_url(cx: &mut App, raw: &str) {
@@ -112,6 +133,37 @@ mod tests {
             "",
         ] {
             assert!(!is_openable_url(url), "{url}");
+        }
+    }
+
+    #[test]
+    fn sharepoint_files_open_in_the_browser_viewer() {
+        assert_eq!(
+            file_view_url("https://contoso.sharepoint.com/sites/a/Plan.xlsx"),
+            "https://contoso.sharepoint.com/sites/a/Plan.xlsx?web=1"
+        );
+        assert_eq!(
+            file_view_url(
+                "https://contoso-my.sharepoint.com/personal/a/Documents/Plan.xlsx?e=abc#sheet"
+            ),
+            "https://contoso-my.sharepoint.com/personal/a/Documents/Plan.xlsx?e=abc&web=1#sheet"
+        );
+        assert_eq!(
+            file_view_url("https://contoso.sharepoint.com/sites/a/Plan.xlsx?web=1"),
+            "https://contoso.sharepoint.com/sites/a/Plan.xlsx?web=1"
+        );
+    }
+
+    #[test]
+    fn only_sharepoint_files_get_the_viewer_parameter() {
+        for url in [
+            "https://example.com/sites/a/Plan.xlsx",
+            "https://evilsharepoint.com/sites/a/Plan.xlsx",
+            "https://sharepoint.com.evil.example/sites/a/Plan.xlsx",
+            "http://contoso.sharepoint.com/sites/a/Plan.xlsx",
+            "file:///C:/Plan.xlsx",
+        ] {
+            assert_eq!(file_view_url(url), url);
         }
     }
 
